@@ -340,7 +340,7 @@ const LEAD: Detailed = {
   status: "REPORTED",
   hour: "17:56",
   headline: "US DISABLES SHIP TRYING TO BREACH IRAN BLOCKADE",
-  deck: "Precision munitions struck the stern of the Palau-flagged Pacific Archer as it left Iran. Crew unharmed; Tehran vows to answer the blockade.",
+  deck: "Munitions struck the Pacific Archer's stern; the crew is safe.",
   icon: iconShip,
   pin: [57.5, 25.2],
   pinOff: [6, -14],
@@ -425,7 +425,7 @@ const TILES: Detailed[] = [
     source: "Reuters",
     status: "CLAIM",
     hour: "20:27",
-    headline: "US URGES CARACAS AND BAGHDAD TO QUIT OPEC",
+    headline: "US URGES CARACAS AND IRAQ TO QUIT OPEC",
     deck: "Sources: two founding members were pressed to leave.",
     icon: iconDerrick,
     pin: [-66.9, 10.5],
@@ -605,6 +605,19 @@ const claimCount = ALL_STORIES.filter((s) => s.status === "CLAIM").length;
 const storyCount = ALL_STORIES.length;
 const topicCount = new Set(ALL_STORIES.map((s) => s.topic)).size;
 
+if (process.env.DEBUG_TALLY) {
+  console.error("TALLY " + JSON.stringify({
+    stories: storyCount,
+    regions: regionCounts,
+    sources: [...new Set(ALL_STORIES.map((s) => s.source))],
+    sourceCount,
+    topics: [...new Set(ALL_STORIES.map((s) => s.topic))],
+    topicCount,
+    claims: ALL_STORIES.filter((s) => s.status === "CLAIM").map((s) => s.place),
+    statuses: [...new Set(ALL_STORIES.map((s) => s.status))],
+  }));
+}
+
 // ---------------------------------------------------------------- masthead
 
 function drawMasthead(): number {
@@ -643,54 +656,60 @@ function drawTally(y: number): number {
 // ---------------------------------------------------------------- lead art
 
 function drawLeadArt(ax: number, ay: number, w: number, h: number): void {
+  // Every vertical offset below is authored against a 100 px tall plate and scaled
+  // to the real height, so the picture never bleeds past its own frame.
+  const k = h / 100;
+  const Y = (v: number) => ay + Math.round(v * k);
+  const horizon = 62;
+
   fillRect(ax, ay, w, h, WHITE);
 
-  const horizon = ay + Math.round(h * 0.62);
-
   // pale sea so the ink hull reads against it
-  fillRect(ax, horizon, w, ay + h - horizon, PALE);
+  fillRect(ax, Y(horizon), w, ay + h - Y(horizon), PALE);
 
   // sky marks: sun disc and two flat cloud rules
-  circle(ax + 66, ay + 26, 17, DOT);
-  circle(ax + 66, ay + 26, 11, WHITE);
-  fillRect(ax + 268, ay + 12, 54, 3, DOT);
-  fillRect(ax + 284, ay + 21, 34, 3, DOT);
+  const sunY = Y(26);
+  const sunR = Math.max(6, Math.round(17 * k));
+  circle(ax + 66, sunY, sunR, DOT);
+  circle(ax + 66, sunY, Math.max(4, sunR - 6), WHITE);
+  fillRect(ax + 268, Y(12), 54, Math.max(2, Math.round(3 * k)), DOT);
+  fillRect(ax + 284, Y(21), 34, Math.max(2, Math.round(3 * k)), DOT);
 
   // ---- ship: bow left, ink silhouette
   polygon(
     [
-      [ax + 128, horizon - 2],
-      [ax + 396, horizon - 2],
-      [ax + 370, horizon + 22],
-      [ax + 154, horizon + 22],
+      [ax + 128, Y(horizon - 2)],
+      [ax + 396, Y(horizon - 2)],
+      [ax + 370, Y(horizon + 22)],
+      [ax + 154, Y(horizon + 22)],
     ],
     INK
   );
   // bridge block, funnel, mast
-  fillRect(ax + 144, ay + 30, 46, 30, INK);
-  fillRect(ax + 151, ay + 37, 9, 7, PALE);
-  fillRect(ax + 168, ay + 37, 9, 7, PALE);
-  fillRect(ax + 151, ay + 49, 9, 7, PALE);
-  fillRect(ax + 160, ay + 14, 15, 17, INK);
-  fillRect(ax + 155, ay + 4, 3, 12, INK);
+  fillRect(ax + 144, Y(30), 46, Y(horizon) - Y(30), INK);
+  fillRect(ax + 151, Y(37), 9, Math.max(3, Math.round(7 * k)), PALE);
+  fillRect(ax + 168, Y(37), 9, Math.max(3, Math.round(7 * k)), PALE);
+  fillRect(ax + 151, Y(49), 9, Math.max(3, Math.round(7 * k)), PALE);
+  fillRect(ax + 160, Y(14), 15, Y(30) - Y(14), INK);
+  fillRect(ax + 155, Y(4), 3, Y(14) - Y(4), INK);
 
   // container stacks on deck: ink blocks
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 6; c++) {
       const cx = ax + 200 + c * 30;
-      const cy = ay + 30 + r * 10;
+      const top = 30 + r * 10;
       if (cx > ax + 350) continue;
-      fillRect(cx, cy, 26, 8, INK);
+      fillRect(cx, Y(top), 26, Y(top + 8) - Y(top) + 1, INK);
     }
   }
   // deck rails: pale seams so the stacks read as rows of boxes
-  fillRect(ax + 200, ay + 38, 156, 2, PALE);
-  fillRect(ax + 200, ay + 48, 156, 2, PALE);
+  fillRect(ax + 200, Y(38), 156, 2, PALE);
+  fillRect(ax + 200, Y(48), 156, 2, PALE);
 
   // waterline: pale cut + foam ticks + wave rules
-  fillRect(ax + 154, horizon + 20, 216, 2, WHITE);
+  fillRect(ax + 154, Y(horizon + 20), 216, 2, WHITE);
   for (let r = 0; r < 2; r++) {
-    const wy = horizon + 28 + r * 7;
+    const wy = Y(horizon + 28 + r * 7);
     for (let x = ax + 8 + (r % 2) * 7; x < ax + w - 8; x += 30) {
       fillRect(x, wy, 17, 2, INK);
       fillRect(x + 21, wy, 5, 2, INK);
@@ -700,50 +719,51 @@ function drawLeadArt(ax: number, ay: number, w: number, h: number): void {
   // ---- aircraft: side view, nose right, so it reads as a plane and not a blob
   polygon(
     [
-      [ax + 404, ay + 26],
-      [ax + 404, ay + 6],
-      [ax + 420, ay + 26],
+      [ax + 404, Y(26)],
+      [ax + 404, Y(6)],
+      [ax + 420, Y(26)],
     ],
     INK
   );
-  fillRect(ax + 404, ay + 26, 92, 10, INK);
+  fillRect(ax + 404, Y(26), 92, Math.max(4, Math.round(10 * k)), INK);
   polygon(
     [
-      [ax + 496, ay + 26],
-      [ax + 506, ay + 31],
-      [ax + 496, ay + 36],
+      [ax + 496, Y(26)],
+      [ax + 506, Y(31)],
+      [ax + 496, Y(36)],
     ],
     INK
   );
   polygon(
     [
-      [ax + 458, ay + 36],
-      [ax + 434, ay + 52],
-      [ax + 410, ay + 52],
-      [ax + 438, ay + 36],
+      [ax + 458, Y(36)],
+      [ax + 434, Y(52)],
+      [ax + 410, Y(52)],
+      [ax + 438, Y(36)],
     ],
     INK
   );
-  fillRect(ax + 428, ay + 42, 20, 7, INK);
-  fillRect(ax + 432, ay + 29, 4, 4, PALE);
-  fillRect(ax + 444, ay + 29, 4, 4, PALE);
-  fillRect(ax + 456, ay + 29, 4, 4, PALE);
-  fillRect(ax + 478, ay + 29, 10, 4, PALE);
+  fillRect(ax + 428, Y(42), 20, Math.max(3, Math.round(7 * k)), INK);
+  fillRect(ax + 432, Y(29), 4, Math.max(2, Math.round(4 * k)), PALE);
+  fillRect(ax + 444, Y(29), 4, Math.max(2, Math.round(4 * k)), PALE);
+  fillRect(ax + 456, Y(29), 4, Math.max(2, Math.round(4 * k)), PALE);
+  fillRect(ax + 478, Y(29), 10, Math.max(2, Math.round(4 * k)), PALE);
 
   // ---- blockade: red dashed line across the water + tag
-  dashed(ax + 380, horizon + 30, ax + w - 10, horizon + 30, 12, 8, 4, ACCENT);
-  fillRect(ax + 250, horizon + 12, 96, 20, ACCENT);
-  drawText("BLOCKADE", ax + 256, horizon + 17, 2, PAPER, 1);
+  dashed(ax + 380, Y(horizon + 30), ax + w - 10, Y(horizon + 30), 12, 8, 4, ACCENT);
+  const tagH = Math.max(12, Math.round(20 * k));
+  fillRect(ax + 250, Y(horizon + 12), 96, tagH, ACCENT);
+  drawText("BLOCKADE", ax + 256, Y(horizon + 12) + Math.round((tagH - 14) / 2), 2, PAPER, 1);
 
   rectOutline(ax - 3, ay - 3, w + 6, h + 6, 3, INK);
 }
 
-// ---------------------------------------------------------------- lead
+// --------------------------------------------------------------------- lead
 
 function drawLead(y: number): number {
   const M = 32;
   const artW = 600;
-  const artH = 82;
+  const artH = 78;
 
   // number badge
   fillRect(M, y, 22, 22, INK);
@@ -754,7 +774,7 @@ function drawLead(y: number): number {
   const kw = textWidth(kick, 2, 2);
   fillRect(M + 30, y, kw + 20, 22, ACCENT);
   drawText(kick, M + 40, y + 4, 2, PAPER, 2);
-  labelRight("17:56 UTC", 992, y + 4, 200, 2, MID, 2);
+  labelRight(`${LEAD.place} \u00b7 ${LEAD.hour} UTC`, 992, y + 4, 360, 2, MID, 2);
 
   // headline
   const hl = wrapText(LEAD.headline, 960, 5, 1);
@@ -772,6 +792,7 @@ function drawLead(y: number): number {
   const colW = 342;
   fillRect(640, bodyY, 2, artH, INK);
   const deck = wrapText(LEAD.deck, colW, 2, 1);
+  if (deck.length > 3) auditWarnings.push(`lead deck too long: ${deck.length} lines`);
   let dy = bodyY + 1;
   for (const line of deck) {
     label(line, colX, dy, colW, 2, MID, 1);
@@ -779,8 +800,9 @@ function drawLead(y: number): number {
   }
   dy += 2;
   fillRect(colX, dy, colW, 1, PALE);
-  label(`${LEAD.source} \u00b7 ${LEAD.status}`, colX, dy + 5, colW - 90, 2, INK, 1, true);
-  labelRight(LEAD.place, 992, dy + 5, 160, 2, ACCENT, 1, true);
+  // attribution sits alone on the rule: source first, status after, then nothing else
+  label(`${LEAD.source} \u00b7 ${LEAD.status}`, colX, dy + 5, colW, 2, INK, 1, true);
+  if (dy + 19 > bodyY + artH) auditWarnings.push(`lead column overflows art: dy=${dy} artH=${artH}`);
 
   return bodyY + artH + 3;
 }
@@ -1056,9 +1078,12 @@ function drawTile(s: Detailed, x: number, y: number, width: number, height: numb
   fillRect(x, y, 18, 17, INK);
   textCentered(String(s.n), x + 9, y + 1, 1, PAPER, 1, true);
   const kick = `${s.place} \u00b7 ${s.topic}`;
-  label(kick, x + 24, y + 2, width - 24 - 130, 2, ACCENT, 1, true);
+  const kickMax = width - 24 - 148;
+  if (textWidth(kick, 2, 1) > kickMax) auditWarnings.push(`tile ${s.n} kicker too wide: ${kick}`);
+  label(kick, x + 24, y + 2, kickMax, 2, ACCENT, 1, true);
   const attrib = `${s.source} \u00b7 ${s.status}`;
-  labelRight(attrib, x + width, y + 5, 150, 1, s.status === "CLAIM" ? ACCENT : MID, 1, s.status === "CLAIM");
+  if (textWidth(attrib, 1, 1) > 140) auditWarnings.push(`tile ${s.n} attribution too wide: ${attrib}`);
+  labelRight(attrib, x + width, y + 5, 140, 1, s.status === "CLAIM" ? ACCENT : MID, 1, s.status === "CLAIM");
 
   const tx = x + TILE_ICON + TILE_GAP;
   const textW = tileTextW(width);
@@ -1094,12 +1119,17 @@ function drawTiles(top: number, bottom: number): number {
   const slack = bottom - top - need;
   const gap = Math.max(6, slack / (rows.length + 1));
 
+  const boxes: number[][] = [];
   let y = top + gap * 0.4;
   rows.forEach((row, i) => {
     const h = heights[i];
-    row.forEach((s, c) => drawTile(s, colX[c], y, colW, h));
+    row.forEach((s, c) => {
+      drawTile(s, colX[c], y, colW, h);
+      boxes.push([s.n, colX[c], y, colW, h]);
+    });
     y += h + gap;
   });
+  if (process.env.DEBUG_LAYOUT) console.error("BOXES " + JSON.stringify(boxes));
   return y - gap;
 }
 
@@ -1199,10 +1229,10 @@ function drawMap(bx: number, by: number, bw: number, bh: number): void {
     circle(x, y, 5, PAPER);
     circle(x, y, 4, ACCENT);
     circle(x, y, 2, PAPER);
-    const lx = x + s.pinOff[0];
-    const ly = y + s.pinOff[1];
     const txt = String(s.n);
     const tw = textWidth(txt, 1, 1);
+    const lx = Math.max(bx + 2, Math.min(bx + bw - tw - 5, x + s.pinOff[0]));
+    const ly = Math.max(by + 1, Math.min(by + bh - 13, y + s.pinOff[1]));
     fillRect(lx - 2, ly - 2, tw + 3, 11, PAPER);
     drawText(txt, lx, ly, 1, INK, 1, true);
     fillRect(lx - 2, ly - 2, 1, 11, ACCENT);
@@ -1216,8 +1246,8 @@ function drawNumbersBox(x: number, y: number, w: number, h: number): void {
   rectOutline(x, y, w, h, 3, INK);
   fillRect(x + 3, y + 3, w - 6, 1, INK);
 
-  label("THE DAY IN NUMBERS", x + 10, y + 9, w - 20, 2, INK, 1, true);
-  fillRect(x + 10, y + 26, w - 20, 2, INK);
+  label("THE DAY IN NUMBERS", x + 10, y + 7, w - 20, 2, INK, 1, true);
+  fillRect(x + 10, y + 23, w - 20, 2, INK);
 
   const stats: [string, string][] = [
     [String(storyCount), "STORIES PAGED"],
@@ -1228,9 +1258,9 @@ function drawNumbersBox(x: number, y: number, w: number, h: number): void {
   const colW = Math.floor((w - 26) / 2);
   stats.forEach(([num, cap], i) => {
     const sx = x + 11 + (i % 2) * colW;
-    const sy = y + 30 + Math.floor(i / 2) * 30;
+    const sy = y + 27 + Math.floor(i / 2) * 31;
     drawText(num, sx, sy, 3, ACCENT, 1, true);
-    label(cap, sx, sy + 24, colW - 8, 1, MID, 0);
+    label(cap, sx, sy + 23, colW - 8, 1, MID, 0);
   });
 }
 
@@ -1247,15 +1277,14 @@ function drawBriefs(x: number, y: number, w: number, h: number): void {
     const c = Math.floor(i / perCol);
     const r = i % perCol;
     const cx = x + c * (colW + 6);
-    const cy = y + 24 + r * 13;
+    const cy = y + 20 + r * 12;
     const num = String(b.n).padStart(2, "0");
     drawText(num, cx, cy, 1, ACCENT, 1, true);
     const head = b.text;
     const wide = textWidth(head, 1, 0);
     label(head, cx + 16, cy, colW - 16 - textWidth(` ${b.source}`, 1, 0) - 3, 1, INK, 0);
     // source sits flush right, in grey, so the eye can scan the wires
-    labelRight(b.source, cx + colW, cy, 60, 1, MID, 0);
-    if (b.status === "CLAIM") fillRect(cx - 5, cy, 2, 7, ACCENT);
+    labelRight(b.source, cx + colW, cy, 60, 1, b.status === "CLAIM" ? ACCENT : MID, 0, b.status === "CLAIM");
     if (wide > colW - 40) auditWarnings.push(`brief ${b.n} long: ${head}`);
   });
   void h;
@@ -1377,11 +1406,11 @@ function main(): void {
   // bottom stack is laid out from the foot of the page so the grid never drifts
   const perCol = Math.ceil(BRIEFS.length / 3);
   const footerTop = H - 36;
-  const briefsH = 24 + perCol * 13 + 6;
+  const briefsH = 23 + perCol * 12;
   const briefsTop = footerTop - 9 - briefsH;
-  const mapH = 74;
-  const boxH = 90;
-  const mapTop = briefsTop - 9 - boxH - 6;
+  const mapH = 92;
+  const boxH = 92;
+  const mapTop = briefsTop - 6 - boxH - 16;
   marks.push(["map", mapTop]);
   marks.push(["briefs", briefsTop]);
 
